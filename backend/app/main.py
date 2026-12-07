@@ -35,7 +35,7 @@ async def lifespan(_: FastAPI):
     ensure_bucket()
     bot_task = (
         asyncio.create_task(run_telegram_bot(), name="telegram-bot")
-        if settings.telegram_bot_in_api and settings.telegram_bot_token
+        if settings.telegram_bot_in_api and settings.telegram_bot_token and settings.web_app_url.startswith("https://")
         else None
     )
     try:
@@ -362,3 +362,4 @@ def preview_output(output_id: str, db: Session = Depends(get_db), user: User = D
         from fastapi.responses import RedirectResponse
         return RedirectResponse(url, status_code=307)
     return FileResponse(local_path(output.object_key), media_type="video/mp4")
+
