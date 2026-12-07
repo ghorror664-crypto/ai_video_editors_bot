@@ -48,7 +48,7 @@ def get_settings() -> Settings:
     if settings.app_env == "production":
         required = {
             "JWT_SECRET": len(settings.jwt_secret) >= 32 and settings.jwt_secret not in {"change-this-development-secret-before-deploying", "replace-with-a-long-random-secret"},
-            "TELEGRAM_BOT_TOKEN": bool(settings.telegram_bot_token),
+            "TELEGRAM_BOT_TOKEN": not settings.telegram_bot_in_api or bool(settings.telegram_bot_token),
             "OPENAI_API_KEY": bool(settings.openai_api_key),
             "S3_ACCESS_KEY": len(settings.s3_access_key) >= 12 and not settings.s3_access_key.startswith("replace-with-"),
             "S3_SECRET_KEY": len(settings.s3_secret_key) >= 20 and not settings.s3_secret_key.startswith("replace-with-"),
