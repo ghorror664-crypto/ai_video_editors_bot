@@ -1,8 +1,10 @@
+import asyncio
 import json
 import logging
 import re
 import secrets
 import tempfile
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -14,18 +16,40 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth import current_user, issue_session, validate_init_data
+from app.bot import run as run_telegram_bot
 from app.config import get_settings
 from app.database import get_db
 from app.jobs import process_video
 from app.models import MediaAsset, ProcessingJob, Project, RenderedOutput, UploadIntent, User
 from app.schemas import JobCreate, JobResponse, OutputResponse, ProjectCreate, ProjectResponse, SessionResponse, TelegramAuthRequest, UploadCompleteResponse, UploadInit, UploadInitResponse
-from app.storage import delete_object, download_object, download_url, local_path, object_size, preview_url, upload_instructions
+from app.storage import delete_object, download_object, download_url, ensure_bucket, local_path, object_size, preview_url, upload_instructions
 from app.video import probe
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 settings = get_settings()
-app = FastAPI(title=settings.app_name, version="1.0.0")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    ensure_bucket()
+    bot_task = (
+        asyncio.create_task(run_telegram_bot(), name="telegram-bot")
+        if settings.telegram_bot_in_api and settings.telegram_bot_token
+        else None
+    )
+    try:
+        yield
+    finally:
+        if bot_task is not None:
+            bot_task.cancel()
+            try:
+                await bot_task
+            except asyncio.CancelledError:
+                pass
+
+
+app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin],

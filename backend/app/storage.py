@@ -16,7 +16,7 @@ def _s3_client(public: bool = False):
         region_name=s.s3_region,
         aws_access_key_id=s.s3_access_key,
         aws_secret_access_key=s.s3_secret_key,
-        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        config=Config(signature_version="s3v4", s3={"addressing_style": s.s3_addressing_style}),
     )
 
 
@@ -26,10 +26,21 @@ def ensure_bucket() -> None:
         Path(s.storage_root).mkdir(parents=True, exist_ok=True)
         return
     client = _s3_client()
-    try:
-        client.head_bucket(Bucket=s.s3_bucket)
-    except Exception:
-        client.create_bucket(Bucket=s.s3_bucket)
+    client.head_bucket(Bucket=s.s3_bucket)
+    client.put_bucket_cors(
+        Bucket=s.s3_bucket,
+        CORSConfiguration={
+            "CORSRules": [
+                {
+                    "AllowedHeaders": ["*"],
+                    "AllowedMethods": ["POST", "PUT", "GET", "HEAD"],
+                    "AllowedOrigins": [s.frontend_origin],
+                    "ExposeHeaders": ["ETag"],
+                    "MaxAgeSeconds": 3000,
+                }
+            ]
+        },
+    )
 
 
 def local_path(key: str) -> Path:

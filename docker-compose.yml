@@ -107,6 +107,8 @@ services:
   frontend:
     build: ./frontend
     restart: unless-stopped
+    environment:
+      API_PRIVATE_DOMAIN: api
     depends_on: [api]
     ports: ["127.0.0.1:8080:80"]
 

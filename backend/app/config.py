@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-this-development-secret-before-deploying"
     jwt_ttl_minutes: int = 10080
     telegram_bot_token: str = ""
+    telegram_bot_in_api: bool = False
     web_app_url: str = ""
     telegram_auth_max_age_seconds: int = 86400
     openai_api_key: str = ""
@@ -34,6 +35,7 @@ class Settings(BaseSettings):
     s3_bucket: str = "telegram-video-editor"
     s3_access_key: str = ""
     s3_secret_key: str = ""
+    s3_addressing_style: str = "path"
     s3_public_endpoint: str = "http://localhost:9000"
     max_upload_bytes: int = 500 * 1024 * 1024
     max_video_seconds: int = 300
@@ -56,6 +58,8 @@ def get_settings() -> Settings:
             raise RuntimeError(f"Production configuration is missing: {', '.join(missing)}")
     if settings.storage_backend not in {"local", "s3"}:
         raise RuntimeError("STORAGE_BACKEND must be 'local' or 's3'.")
+    if settings.s3_addressing_style not in {"path", "virtual"}:
+        raise RuntimeError("S3_ADDRESSING_STYLE must be 'path' or 'virtual'.")
     if settings.whisper_backend not in {"local", "openai"}:
         raise RuntimeError("WHISPER_BACKEND must be 'local' or 'openai'.")
     return settings
