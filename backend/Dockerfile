@@ -8,4 +8,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN mkdir -p /app/storage
 EXPOSE 8080
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host :: --port ${PORT:-8000}"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.server"]
