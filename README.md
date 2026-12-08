@@ -9,7 +9,7 @@ Telegram Mini App for uploading videos, asking AI to review speech and sampled s
 - Private S3-compatible uploads using short-lived signed PUT URLs; local disk upload mode is available for development.
 - Upload validation for MP4, MOV, and WebM, up to 500 MB and five minutes.
 - FFprobe metadata validation and a Redis/Celery background queue.
-- Local Faster Whisper timestamped transcription, frame sampling, and structured AI editing plans for speech and non-speech video.
+- Groq-hosted Whisper timestamped transcription, three representative scene frames, and structured AI editing plans for speech and non-speech video.
 - FFmpeg rendering to H.264/AAC, 1920×1080 landscape and 1080×1920 portrait, styled subtitles, and normalized audio.
 - Persistent job history, worker stage updates, real FFmpeg render progress, ownership-checked downloads, and failure states.
 - Responsive Uzbek-language Mini App UI with upload progress, target selection, job monitoring, and output downloads.
@@ -19,7 +19,7 @@ The AI selects timestamps and editing decisions. FFmpeg performs every actual cu
 
 ## Configuration
 
-Copy `.env.example` to `.env` and configure a BotFather token, OpenAI API key for editing intelligence, unique JWT/database/MinIO root and application credentials, and a public HTTPS domain before deployment. Whisper runs locally and downloads the configured model the first time a video is processed. The application reports missing AI keys instead of pretending to process a video. Production startup rejects an unset JWT secret or Telegram/OpenAI credentials.
+Copy `.env.example` to `.env` and configure a BotFather token, Groq API key, unique JWT/database/MinIO root and application credentials, and a public HTTPS domain before deployment. The default AI provider is Groq; local Faster Whisper transcription can be selected with `WHISPER_BACKEND=local`. The application reports missing AI keys instead of pretending to process a video. Production startup rejects an unset JWT secret or Telegram/Groq credentials.
 
 ## Run with Docker Compose
 
@@ -47,7 +47,7 @@ Telegram requires a public HTTPS Mini App URL. For local Telegram testing, expos
 ## Operational notes
 
 - Uploading media through the Telegram Bot API is not used; the Mini App uploads to private S3-compatible storage.
-- Docker workers use local Faster Whisper by default and download the model once into the persistent `whisper_models` volume. Change the model and CPU/GPU settings with `WHISPER_MODEL`, `WHISPER_DEVICE`, and `WHISPER_COMPUTE_TYPE`. Native Python development uses the OpenAI Whisper API provider by default; set `WHISPER_BACKEND=local` only where CTranslate2 can run. The API provider remains available while timestamped Whisper API responses are supported.
+- Groq receives extracted audio for transcription plus up to three low-resolution sampled frames and the transcript for editing decisions. The original video remains in private object storage and is rendered by FFmpeg on the worker. Groq's free transcription tier limits each audio file to 25 MB; the current five-minute video limit and 48 kbps mono extraction keep ordinary uploads below that cap. Set `GROQ_EDIT_MODEL` and `GROQ_TRANSCRIPTION_MODEL` to select supported models. Local Faster Whisper remains available with `WHISPER_BACKEND=local` where CTranslate2 can run.
 - MinIO creates a separate application identity limited to object reads, writes, and deletes inside the private editor bucket; the MinIO root credentials stay with the initialization service.
 - Long videos keep the source timeline except for AI-approved cuts. Shorts use AI-selected intervals and a vision-estimated subject position for portrait cropping.
 - Upload limits are configurable with `MAX_UPLOAD_BYTES` and `MAX_VIDEO_SECONDS`.

@@ -18,9 +18,9 @@ def validate_ai_config() -> None:
 
 
 def _headers() -> dict[str, str]:
-    key = get_settings().openai_api_key
+    key = get_settings().groq_api_key
     if not key:
-        raise AIConfigurationError("OPENAI_API_KEY is not configured. Add it to .env to enable AI editing.")
+        raise AIConfigurationError("GROQ_API_KEY is not configured. Add it to the API service variables to enable AI editing.")
     return {"Authorization": f"Bearer {key}"}
 
 
@@ -51,11 +51,13 @@ def transcribe(audio_path: str | Path) -> dict:
         return {"text": " ".join(item["text"] for item in timed_segments), "language": info.language, "segments": timed_segments}
     headers = _headers()
     path = Path(audio_path)
+    if path.stat().st_size > 25 * 1024 * 1024:
+        raise AIConfigurationError("The extracted audio is over Groq's 25 MB transcription limit.")
     with path.open("rb") as audio:
         response = httpx.post(
-            "https://api.openai.com/v1/audio/transcriptions",
+            "https://api.groq.com/openai/v1/audio/transcriptions",
             headers=headers,
-            data={"model": settings.openai_transcription_model, "response_format": "verbose_json", "timestamp_granularities[]": "segment"},
+            data={"model": settings.groq_transcription_model, "response_format": "verbose_json", "timestamp_granularities[]": "segment"},
             files={"file": (path.name, audio, "audio/mpeg")},
             timeout=300,
         )
@@ -76,34 +78,24 @@ def create_edit_plan(transcript: dict, frames: list[tuple[float, Path]], duratio
     settings = get_settings()
     headers = _headers()
     parts: list[dict] = [{"type": "text", "text": f"Video duration: {duration:.2f} seconds. Editing style: {style}. Transcript JSON: {json.dumps(transcript, ensure_ascii=False)[:30000]}"}]
+    if len(frames) > 3:
+        indexes = [round(index * (len(frames) - 1) / 2) for index in range(3)]
+        frames = [frames[index] for index in indexes]
     for timestamp, image_path in frames:
         mime = mimetypes.guess_type(image_path.name)[0] or "image/jpeg"
         encoded = base64.b64encode(image_path.read_bytes()).decode("ascii")
         parts.append({"type": "text", "text": f"Frame at {timestamp:.2f} seconds"})
         parts.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}", "detail": "low"}})
     style_direction = "Use conservative trims and calm, natural highlight pacing." if style == "clean" else "Favor tighter pacing and energetic moments while keeping each clip coherent and avoiding context-breaking cuts."
-    schema = {
-        "name": "video_edit_plan",
-        "strict": True,
-        "schema": {
-            "type": "object",
-            "properties": {
-                "cuts": {"type": "array", "items": {"type": "object", "properties": {"start": {"type": "number"}, "end": {"type": "number"}, "reason": {"type": "string"}}, "required": ["start", "end", "reason"], "additionalProperties": False}},
-                "highlights": {"type": "array", "items": {"type": "object", "properties": {"start": {"type": "number"}, "end": {"type": "number"}, "title": {"type": "string"}, "reason": {"type": "string"}, "crop_x": {"type": "number"}, "crop_y": {"type": "number"}}, "required": ["start", "end", "title", "reason", "crop_x", "crop_y"], "additionalProperties": False}},
-            },
-            "required": ["cuts", "highlights"],
-            "additionalProperties": False,
-        },
-    }
     body = {
-        "model": settings.openai_edit_model,
+        "model": settings.groq_edit_model,
         "messages": [
-            {"role": "system", "content": f"You are a careful video editor. {style_direction} Analyze both transcript and timestamped sampled frames. Work for arbitrary footage: speech, music, sports, gameplay, travel, events, nature, and mixed content. Recommend only defensible edits. Return timestamps in original video time. Remove only clearly unnecessary long pauses, repeated or irrelevant speech; never cut solely because a scene is quiet. Choose up to 3 self-contained highlights, each 15-60 seconds where source duration allows; use visual action as evidence for non-speech video. For each highlight, estimate the main subject's normalized crop_x and crop_y position from 0 to 1 across the sampled frames (0 is left/top, 0.5 center, 1 right/bottom); use 0.5 when uncertain. For clips shorter than 15 seconds, return the strongest available interval. Avoid overlapping highlights. If a full-length video has no obvious cuts, return an empty cuts array."},
+            {"role": "system", "content": f"You are a careful video editor. {style_direction} Analyze both transcript and timestamped sampled frames. Work for arbitrary footage: speech, music, sports, gameplay, travel, events, nature, and mixed content. Recommend only defensible edits. Return timestamps in original video time. Remove only clearly unnecessary long pauses, repeated or irrelevant speech; never cut solely because a scene is quiet. Choose up to 3 self-contained highlights, each 15-60 seconds where source duration allows; use visual action as evidence for non-speech video. For each highlight, estimate the main subject's normalized crop_x and crop_y position from 0 to 1 across the sampled frames (0 is left/top, 0.5 center, 1 right/bottom); use 0.5 when uncertain. For clips shorter than 15 seconds, return the strongest available interval. Avoid overlapping highlights. If a full-length video has no obvious cuts, return an empty cuts array. Return only JSON with this exact shape: {{\"cuts\":[{{\"start\":0,\"end\":1,\"reason\":\"...\"}}],\"highlights\":[{{\"start\":0,\"end\":15,\"title\":\"...\",\"reason\":\"...\",\"crop_x\":0.5,\"crop_y\":0.5}}]}}. Arrays may be empty; do not add other keys."},
             {"role": "user", "content": parts},
         ],
-        "response_format": {"type": "json_schema", "json_schema": schema},
+        "response_format": {"type": "json_object"},
     }
-    response = httpx.post("https://api.openai.com/v1/chat/completions", headers={**headers, "Content-Type": "application/json"}, json=body, timeout=180)
+    response = httpx.post("https://api.groq.com/openai/v1/chat/completions", headers={**headers, "Content-Type": "application/json"}, json=body, timeout=180)
     response.raise_for_status()
     message = response.json()["choices"][0]["message"]
     if not message.get("content"):

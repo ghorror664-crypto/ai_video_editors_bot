@@ -19,15 +19,15 @@ class Settings(BaseSettings):
     telegram_bot_in_api: bool = False
     web_app_url: str = ""
     telegram_auth_max_age_seconds: int = 86400
-    openai_api_key: str = ""
-    openai_transcription_model: str = "whisper-1"
-    whisper_backend: str = "openai"
+    groq_api_key: str = ""
+    groq_transcription_model: str = "whisper-large-v3-turbo"
+    whisper_backend: str = "groq"
     whisper_model: str = "small"
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"
     whisper_cpu_threads: int = 4
     whisper_cache_dir: str = "./models"
-    openai_edit_model: str = "gpt-6.2-astra"
+    groq_edit_model: str = "qwen/qwen3.8-27b"
     storage_backend: str = "local"
     storage_root: str = "./storage"
     s3_endpoint_url: str = ""
@@ -49,7 +49,7 @@ def get_settings() -> Settings:
         required = {
             "JWT_SECRET": len(settings.jwt_secret) >= 32 and settings.jwt_secret not in {"change-this-development-secret-before-deploying", "replace-with-a-long-random-secret"},
             "TELEGRAM_BOT_TOKEN": not settings.telegram_bot_in_api or bool(settings.telegram_bot_token),
-            "OPENAI_API_KEY": bool(settings.openai_api_key),
+            "GROQ_API_KEY": bool(settings.groq_api_key),
             "S3_ACCESS_KEY": len(settings.s3_access_key) >= 12 and not settings.s3_access_key.startswith("replace-with-"),
             "S3_SECRET_KEY": len(settings.s3_secret_key) >= 20 and not settings.s3_secret_key.startswith("replace-with-"),
         }
@@ -60,6 +60,6 @@ def get_settings() -> Settings:
         raise RuntimeError("STORAGE_BACKEND must be 'local' or 's3'.")
     if settings.s3_addressing_style not in {"path", "virtual"}:
         raise RuntimeError("S3_ADDRESSING_STYLE must be 'path' or 'virtual'.")
-    if settings.whisper_backend not in {"local", "openai"}:
-        raise RuntimeError("WHISPER_BACKEND must be 'local' or 'openai'.")
+    if settings.whisper_backend not in {"local", "groq"}:
+        raise RuntimeError("WHISPER_BACKEND must be 'local' or 'groq'.")
     return settings
