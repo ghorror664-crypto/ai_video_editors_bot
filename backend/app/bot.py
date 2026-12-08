@@ -6,6 +6,7 @@ import httpx
 from app.config import get_settings
 
 logging.basicConfig(level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("telegram-bot")
 
 
@@ -40,9 +41,10 @@ async def run() -> None:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                logger.exception("Telegram polling failed; retrying in five seconds")
+                logger.warning("Telegram polling failed; retrying in five seconds")
                 await asyncio.sleep(5)
 
 
 if __name__ == "__main__":
     asyncio.run(run())
+
