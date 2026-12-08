@@ -163,12 +163,19 @@ def init_upload(project_id: str, body: UploadInit, db: Session = Depends(get_db)
         original_name=_safe_filename(body.filename),
         content_type=body.content_type,
         expected_size=body.size_bytes,
-        expires_at=datetime.now(timezone.utc) + timedelta(minutes=15),
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings.upload_url_ttl_seconds),
     )
     db.add(intent)
     db.commit()
     url, method, headers, fields = upload_instructions(key, body.content_type, settings.max_upload_bytes)
-    return UploadInitResponse(upload_id=upload_id, upload_url=url or f"{settings.api_prefix}/uploads/{upload_id}", method=method, headers=headers, fields=fields)
+    return UploadInitResponse(
+        upload_id=upload_id,
+        upload_url=url or f"{settings.api_prefix}/uploads/{upload_id}",
+        method=method,
+        headers=headers,
+        fields=fields,
+        expires_in=settings.upload_url_ttl_seconds,
+    )
 
 
 @app.put(f"{settings.api_prefix}/uploads/{{upload_id}}")
@@ -221,11 +228,11 @@ def complete_upload(upload_id: str, db: Session = Depends(get_db), user: User = 
             staged = Path(temp) / intent.original_name
             download_object(intent.object_key, staged)
             metadata = probe(staged)
-        if metadata["duration"] <= 0 or metadata["duration"] > settings.max_video_seconds:
+        if metadata["duration"] < settings.min_video_seconds or metadata["duration"] > settings.max_video_seconds:
             delete_object(intent.object_key)
             intent.completed = True
             db.commit()
-            raise HTTPException(status_code=422, detail="Video duration must be five minutes or less.")
+            raise HTTPException(status_code=422, detail="Video duration must be between 15 seconds and 60 minutes.")
     except HTTPException:
         raise
     except Exception as exc:

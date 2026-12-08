@@ -77,7 +77,7 @@ def transcribe(audio_path: str | Path) -> dict:
 def create_edit_plan(transcript: dict, frames: list[tuple[float, Path]], duration: float, style: str) -> dict:
     settings = get_settings()
     headers = _headers()
-    parts: list[dict] = [{"type": "text", "text": f"Video duration: {duration:.2f} seconds. Editing style: {style}. Transcript JSON: {json.dumps(transcript, ensure_ascii=False)[:30000]}"}]
+    parts: list[dict] = [{"type": "text", "text": f"Video duration: {duration:.2f} seconds. Editing style: {style}. Transcript JSON: {json.dumps(transcript, ensure_ascii=False)}"}]
     if len(frames) > 3:
         indexes = [round(index * (len(frames) - 1) / 2) for index in range(3)]
         frames = [frames[index] for index in indexes]

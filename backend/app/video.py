@@ -35,21 +35,26 @@ def probe(path: str | Path) -> dict:
 
 
 def extract_audio(source: str | Path, output: str | Path) -> None:
-    _run(["ffmpeg", "-y", "-i", str(source), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", "-f", "mp3", str(output)], timeout=600)
+    _run(["ffmpeg", "-y", "-i", str(source), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", "-f", "mp3", str(output)], timeout=1800)
 
 
-def sample_frames(source: str | Path, directory: str | Path, duration: float, interval: int = 5) -> list[tuple[float, Path]]:
+def sample_frames(source: str | Path, directory: str | Path, duration: float, max_frames: int = 3) -> list[tuple[float, Path]]:
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    output_pattern = directory / "frame-%03d.jpg"
-    _run([
-        "ffmpeg", "-y", "-i", str(source), "-vf", f"fps=1/{interval},scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:(ow-iw)/2:(oh-ih)/2",
-        "-q:v", "7", "-frames:v", "60", str(output_pattern),
-    ], timeout=300)
     frames = []
-    for index, path in enumerate(sorted(directory.glob("frame-*.jpg"))):
-        timestamp = min(index * interval, max(0.0, duration - 0.01))
-        frames.append((timestamp, path))
+    if duration <= 0:
+        return frames
+    ratios = (0.08, 0.5, 0.92)
+    scale = "scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:(ow-iw)/2:(oh-ih)/2"
+    for index, ratio in enumerate(ratios[:max(1, min(3, max_frames))], start=1):
+        timestamp = min(duration * ratio, max(0.0, duration - 0.5))
+        path = directory / f"frame-{index:03d}.jpg"
+        _run([
+            "ffmpeg", "-y", "-ss", f"{timestamp:.3f}", "-i", str(source), "-frames:v", "1",
+            "-vf", scale, "-q:v", "7", str(path),
+        ], timeout=300)
+        if path.exists() and path.stat().st_size:
+            frames.append((timestamp, path))
     return frames
 
 
@@ -150,13 +155,13 @@ def _render(
             except ValueError:
                 pass
     try:
-        process.wait(timeout=1200)
+        process.wait(timeout=10800)
     except subprocess.TimeoutExpired as exc:
         process.kill()
         process.wait()
         stderr_reader.join(timeout=10)
         ass.unlink(missing_ok=True)
-        raise VideoError("FFmpeg render exceeded the 20-minute job timeout.") from exc
+        raise VideoError("FFmpeg render exceeded the three-hour job timeout.") from exc
     stderr_reader.join(timeout=10)
     stderr = "".join(stderr_buffer)
     ass.unlink(missing_ok=True)
@@ -191,7 +196,7 @@ def render_long(source: str | Path, output: str | Path, duration: float, has_aud
     concat_file = work_dir / "concat.txt"
     concat_file.write_text("\n".join(f"file '{str(path.resolve()).replace(chr(92), '/')}'" for path in segments), encoding="utf-8")
     # The already normalized parts are concatenated without another lossy encode.
-    _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", "-movflags", "+faststart", str(output)], timeout=1200)
+    _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", "-movflags", "+faststart", str(output)], timeout=3600)
     return total
 
 

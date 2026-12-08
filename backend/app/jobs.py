@@ -59,8 +59,8 @@ def process_video(self, job_id: str):
         validate_ai_config()
         download_object(object_key, source)
         metadata = probe(source)
-        if metadata["duration"] > settings.max_video_seconds + 1:
-            raise ValueError("This video exceeds the configured five-minute processing limit.")
+        if metadata["duration"] < settings.min_video_seconds or metadata["duration"] > settings.max_video_seconds + 1:
+            raise ValueError("Video duration must be between 15 seconds and 60 minutes.")
 
         _update(job_id, status="analyzing", progress=2, stage="Extracting audio and sampling scenes", error=None)
         transcript = {"text": "", "language": None, "segments": []}

@@ -83,6 +83,7 @@ export default function App() {
 
   async function uploadVideo(file: File) {
     if (!activeProject) { setError('Avval loyiha yarating.'); return; }
+    if (file.size > 500 * 1024 * 1024) { setError('Video hajmi 500 MB dan oshmasligi kerak.'); return; }
     setError(''); setUploading(true); setUploadProgress(0); setAsset(null); setCurrentJob(null);
     try {
       const init = await request<{ upload_id: string; upload_url: string; method: 'PUT' | 'POST'; headers: Record<string, string>; fields: Record<string, string> }>(`${API}/projects/${activeProject.id}/uploads`, {
@@ -200,7 +201,7 @@ export default function App() {
                       <div className="section-title"><div><h2>{activeProject?.title || 'Yangi loyiha'}</h2><span>Loyiha muharriri</span></div><button className="project-switch" onClick={() => setActivePage('projects')}><span>Loyihani tanlash</span><ChevronDown size={15} /></button></div>
                       {projects.length > 1 && activePage === 'projects' && <div className="project-list">{projects.map((project) => <button className={`project-row ${project.id === activeProject?.id ? 'active' : ''}`} key={project.id} onClick={() => loadProject(project.id)}><span className="project-file"><FileVideo2 size={18} /></span><span><b>{project.title}</b><small>{project.asset_count} video · {friendlyDate(project.created_at)}</small></span><ArrowRight size={17} /></button>)}</div>}
                       <div className="upload-card">
-                        <div className="upload-title"><div><span className="step-number">01</span><h3>Videoni yuklang</h3></div><span className="file-limit">MP4, MOV, WEBM · 500 MB gacha</span></div>
+                        <div className="upload-title"><div><span className="step-number">01</span><h3>Videoni yuklang</h3></div><span className="file-limit">MP4, MOV, WEBM · 15 soniya–60 daqiqa · 500 MB gacha</span></div>
                         {!asset ? <button className={`drop-zone ${uploading ? 'upload-active' : ''}`} onClick={() => !uploading && fileRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file) void uploadVideo(file); }}>
                           <span className="upload-icon">{uploading ? <LoaderCircle className="spin" size={22} /> : <Upload size={22} />}</span>
                           <b>{uploading ? 'Video yuklanmoqda…' : 'Videoni shu yerga tashlang'}</b><small>{uploading ? `${uploadProgress}% yuklandi` : 'yoki fayllardan tanlang'}</small>

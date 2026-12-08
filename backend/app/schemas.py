@@ -38,7 +38,7 @@ class UploadInitResponse(BaseModel):
     method: str = "PUT"
     headers: dict[str, str] = Field(default_factory=dict)
     fields: dict[str, str] = Field(default_factory=dict)
-    expires_in: int = 900
+    expires_in: int = 3600
 
 
 class UploadCompleteResponse(BaseModel):

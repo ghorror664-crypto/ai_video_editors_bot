@@ -60,7 +60,7 @@ def upload_instructions(key: str, content_type: str, max_bytes: int) -> tuple[st
             key,
             Fields={"Content-Type": content_type},
             Conditions=[{"Content-Type": content_type}, ["content-length-range", 1, max_bytes]],
-            ExpiresIn=900,
+            ExpiresIn=s.upload_url_ttl_seconds,
         )
         return post["url"], "POST", {}, post["fields"]
     return None, "PUT", {"Content-Type": content_type}, {}

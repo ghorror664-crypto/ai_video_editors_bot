@@ -38,8 +38,10 @@ class Settings(BaseSettings):
     s3_addressing_style: str = "path"
     s3_public_endpoint: str = "http://localhost:9000"
     max_upload_bytes: int = 500 * 1024 * 1024
-    max_video_seconds: int = 300
-    celery_task_time_limit: int = 1800
+    min_video_seconds: int = 15
+    max_video_seconds: int = 3600
+    upload_url_ttl_seconds: int = 3600
+    celery_task_time_limit: int = 10800
 
 
 @lru_cache
