@@ -6,7 +6,7 @@ COPY . .
 RUN npm run build
 
 FROM nginx:alpine
-ENV NGINX_ENVSUBST_FILTER=API_PRIVATE_DOMAIN
+ENV NGINX_ENVSUBST_FILTER=API_PRIVATE_DOMAIN|API_PRIVATE_PORT
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
